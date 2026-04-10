@@ -1,65 +1,279 @@
-import Image from "next/image";
+"use client";
+import React, { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import { QRCodeSVG } from 'qrcode.react';
+import { Activity, PlusCircle, Calendar, Settings2, Trash2, MapPin, Monitor, CheckCircle2, X, BarChart3, Zap, ShieldAlert, Printer, Clock } from 'lucide-react';
 
-export default function Home() {
+export default function MedicalDashboard() {
+  const [devices, setDevices] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  
+  // حقول البيانات
+  const [name_of_device, setName] = useState('');
+  const [serial_number, setSerial] = useState('');
+  const [model, setModel] = useState('');
+  const [department, setDepartment] = useState('');
+  const [Status_of_Device, setStatus] = useState('نشط');
+  const [last_maintenance, setLastMaintenance] = useState('');
+  const [service_entry_date, setServiceEntry] = useState('');
+  const [periodic_maintenance, setPeriodic] = useState('');
+  
+  const [processing, setProcessing] = useState(false);
+
+  useEffect(() => {
+    fetchDevices();
+  }, []);
+
+  async function fetchDevices() {
+    setLoading(true);
+    const { data } = await supabase.from('Devices').select('*').order('created_at', { ascending: false });
+    if (data) setDevices(data);
+    setLoading(false);
+  }
+
+  // --- دالة الطباعة الاحترافية المحدثة ---
+  const handlePrint = (device: any) => {
+    const deviceUrl = encodeURIComponent(`https://alghwaidi.vercel.app/device/${device.id}`);
+    const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${deviceUrl}`;
+
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.write(`
+        <html dir="rtl">
+          <head>
+            <title>بطاقة تعريف جهاز - ${device.name_of_device}</title>
+            <style>
+              @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap');
+              body { font-family: 'Tajawal', sans-serif; display: flex; justify-content: center; padding: 20px; background: #fff; }
+              .label-card { 
+                border: 3px solid #1e40af; 
+                padding: 20px; 
+                width: 350px; 
+                text-align: center; 
+                border-radius: 15px;
+                box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+              }
+              .header { color: #1e40af; font-weight: bold; font-size: 20px; border-bottom: 2px solid #1e40af; padding-bottom: 10px; margin-bottom: 15px; }
+              .info { font-size: 14px; margin: 8px 0; text-align: right; color: #333; }
+              .qr-container { margin: 20px 0; background: #f8fafc; padding: 10px; border-radius: 10px; }
+              .qr-container img { width: 150px; height: 150px; }
+              .footer { 
+                font-size: 13px; 
+                margin-top: 15px; 
+                color: #1e40af; 
+                font-weight: bold; 
+                border-top: 1px dashed #cbd5e1; 
+                padding-top: 10px; 
+              }
+              .highlight { color: #1e40af; font-weight: bold; }
+            </style>
+          </head>
+          <body>
+            <div class="label-card">
+              <div class="header">نظام الغويدي للهندسة الطبية</div>
+              <div class="info">🔹 <span class="highlight">الجهاز:</span> ${device.name_of_device}</div>
+              <div class="info">🔹 <span class="highlight">الموديل:</span> ${device.model || '---'}</div>
+              <div class="info">🔹 <span class="highlight">S/N:</span> ${device.serial_number}</div>
+              <div class="info">🔹 <span class="highlight">القسم:</span> ${device.department}</div>
+              <div class="qr-container">
+                <img src="${qrImageUrl}" alt="QR Code" />
+              </div>
+              <div class="footer">
+                إشراف م. إبراهيم الغويدي
+              </div>
+            </div>
+            <script>
+              window.onload = function() { 
+                setTimeout(function() { window.print(); window.close(); }, 500); 
+              };
+            </script>
+          </body>
+        </html>
+      `);
+      printWindow.document.close();
+    }
+  };
+
+  // --- دالة الحفظ والتحديث المحدثة ---
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setProcessing(true);
+    
+    const payload = { 
+      name_of_device, 
+      serial_number, 
+      model, 
+      department, 
+      Status_of_Device, 
+      last_maintenance: last_maintenance || null,
+      service_entry_date: service_entry_date || null,
+      periodic_maintenance: periodic_maintenance || null
+    };
+
+    if (editingId) {
+      // عملية التحديث
+      const { error } = await supabase
+        .from('Devices')
+        .update(payload)
+        .eq('id', editingId);
+
+      if (error) {
+        alert("خطأ في التحديث: " + error.message + "\nتأكد من تفعيل سياسة Update في Supabase.");
+      } else {
+        alert("تم تحديث بيانات الجهاز بنجاح ✅");
+        setEditingId(null);
+        setIsModalOpen(false);
+        fetchDevices(); // تحديث القائمة فوراً
+      }
+    } else {
+      // عملية الإضافة
+      const { error } = await supabase.from('Devices').insert([payload]);
+      if (error) {
+        alert("خطأ في الإضافة: " + error.message);
+      } else {
+        setIsModalOpen(false);
+        fetchDevices();
+      }
+    }
+    
+    setProcessing(false);
+  }
+
+  const resetForm = () => {
+    setName(''); setSerial(''); setModel(''); setDepartment(''); 
+    setLastMaintenance(''); setStatus('نشط'); setServiceEntry(''); setPeriodic('');
+  };
+
+  async function handleDelete(id: string) {
+    if (confirm("⚠️ حذف نهائي للجهاز؟")) {
+      const { error } = await supabase.from('Devices').delete().eq('id', id);
+      if (!error) fetchDevices();
+      else alert("خطأ في الحذف: " + error.message);
+    }
+  }
+
+  const startEdit = (device: any) => {
+    setEditingId(device.id);
+    setName(device.name_of_device || '');
+    setSerial(device.serial_number || '');
+    setModel(device.model || '');
+    setDepartment(device.department || '');
+    setStatus(device.Status_of_Device || 'نشط');
+    setLastMaintenance(device.last_maintenance || '');
+    setServiceEntry(device.service_entry_date || '');
+    setPeriodic(device.periodic_maintenance || '');
+    setIsModalOpen(true);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen bg-[#020617] text-slate-200 p-4 md:p-8 font-sans" dir="rtl">
+      
+      {/* Header */}
+      <header className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center mb-8 gap-4 text-right">
+        <div className="flex items-center gap-4 w-full text-right">
+          <div className="bg-blue-600 p-3 rounded-2xl shadow-lg"><Activity className="text-white" size={32} /></div>
+          <div><h1 className="text-3xl font-black text-white">نظام الغويدي للهندسة الطبية</h1><p className="text-slate-500 font-medium">لوحة التحكم والتحليل الفني</p></div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <button onClick={() => { setEditingId(null); resetForm(); setIsModalOpen(true); }} className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-xl flex items-center gap-2 transition-all font-bold shadow-lg shrink-0">
+          <PlusCircle size={20} /> إضافة جهاز جديد
+        </button>
+      </header>
+
+      {/* الجدول */}
+      <main className="max-w-7xl mx-auto overflow-hidden text-right">
+        <div className="bg-[#0f172a] rounded-3xl border border-slate-800 shadow-2xl overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-slate-900/50 text-slate-400 border-b border-slate-800">
+              <tr>
+                <th className="p-5 font-bold">المعلومات الفنية</th>
+                <th className="p-5 font-bold">التواريخ</th>
+                <th className="p-5 font-bold text-center">الحالة</th>
+                <th className="p-5 font-bold text-center">الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/40">
+              {devices.map((device) => (
+                <tr key={device.id} className="hover:bg-blue-600/[0.03] transition-all group">
+                  <td className="p-5 text-right">
+                    <div className="font-bold text-white text-lg">{device.name_of_device}</div>
+                    <div className="text-[11px] text-blue-500 font-mono mt-1">S/N: {device.serial_number} | {device.model}</div>
+                    <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-end gap-1">{device.department} <MapPin size={10}/></div>
+                  </td>
+                  <td className="p-5 text-right">
+                    <div className="text-xs space-y-1">
+                      <div className="text-slate-400 font-bold">دخول: {device.service_entry_date || '---'}</div>
+                      <div className="text-blue-400 italic">صيانة: {device.last_maintenance || '---'}</div>
+                    </div>
+                  </td>
+                  <td className="p-5 text-center">
+                    <span className={`px-4 py-1 rounded-full text-[10px] font-black border ${device.Status_of_Device === 'خارج الخدمة' ? 'bg-red-500/10 text-red-500 border-red-500/20' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'}`}>
+                      {device.Status_of_Device}
+                    </span>
+                  </td>
+                  <td className="p-5">
+                    <div className="flex justify-center gap-2">
+                      <button onClick={() => handlePrint(device)} className="p-2 bg-slate-800 hover:bg-emerald-600 text-emerald-400 hover:text-white rounded-lg transition-all" title="طباعة"><Printer size={16} /></button>
+                      <button onClick={() => startEdit(device)} className="p-2 bg-slate-800 hover:bg-blue-600 text-blue-400 hover:text-white rounded-lg transition-all" title="تعديل"><Settings2 size={16} /></button>
+                      <button onClick={() => handleDelete(device.id)} className="p-2 bg-slate-800 hover:bg-red-600 text-red-400 hover:text-white rounded-lg transition-all" title="حذف"><Trash2 size={16} /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </main>
+
+      {/* Modal - الإضافة والتعديل */}
+      {isModalOpen && (
+        <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-[100]">
+          <div className="bg-[#0f172a] border border-slate-700 w-full max-w-2xl rounded-[2.5rem] p-8 shadow-2xl overflow-y-auto max-h-[90vh]">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-2xl font-black text-white">{editingId ? 'تعديل البيانات' : 'إضافة جهاز جديد'}</h3>
+              <button onClick={() => setIsModalOpen(false)} className="bg-slate-800 p-2 rounded-full text-slate-400 hover:text-white"><X size={20} /></button>
+            </div>
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5 text-right">
+              <div className="md:col-span-2">
+                <label className="text-xs font-bold text-slate-500 mr-2 uppercase">اسم الجهاز</label>
+                <input required placeholder="مثال: ميكروسكوب جراحي" value={name_of_device} onChange={(e) => setName(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl text-white outline-none focus:border-blue-600 mt-1" />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-500 mr-2 uppercase">الموديل</label>
+                <input placeholder="Model" value={model} onChange={(e) => setModel(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none" />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-500 mr-2 uppercase">السيريال نمبر</label>
+                <input placeholder="S/N" value={serial_number} onChange={(e) => setSerial(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none font-mono text-blue-400" />
+              </div>
+              <div className="md:col-span-2 text-right">
+                <label className="text-xs font-bold text-slate-500 mr-2 uppercase">القسم</label>
+                <input placeholder="المكان" value={department} onChange={(e) => setDepartment(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none" />
+              </div>
+              <div className="bg-slate-900/50 p-4 rounded-2xl border border-slate-800">
+                <label className="text-xs font-bold text-blue-500 mb-2 block uppercase text-right">دخول الخدمة</label>
+                <input type="date" value={service_entry_date} onChange={(e) => setServiceEntry(e.target.value)} className="w-full bg-transparent text-white outline-none" />
+              </div>
+              <div className="bg-slate-900/50 p-4 rounded-2xl border border-slate-800">
+                <label className="text-xs font-bold text-emerald-500 mb-2 block uppercase text-right">آخر صيانة</label>
+                <input type="date" value={last_maintenance} onChange={(e) => setLastMaintenance(e.target.value)} className="w-full bg-transparent text-white outline-none" />
+              </div>
+              <div className="md:col-span-2">
+                <label className="text-xs font-bold text-slate-500 mb-2 block uppercase text-right">حالة الجهاز</label>
+                <select value={Status_of_Device} onChange={(e) => setStatus(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none appearance-none">
+                  <option value="نشط">نشط</option>
+                  <option value="تحت الصيانة">تحت الصيانة</option>
+                  <option value="خارج الخدمة">خارج الخدمة</option>
+                </select>
+              </div>
+              <button type="submit" disabled={processing} className="md:col-span-2 bg-blue-600 hover:bg-blue-500 py-5 rounded-2xl font-black text-lg transition-all shadow-xl shadow-blue-600/20">
+                {processing ? 'جاري المعالجة...' : editingId ? 'حفظ التعديلات الحالية' : 'تأكيد وحفظ'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

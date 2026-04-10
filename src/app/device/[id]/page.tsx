@@ -102,7 +102,7 @@ export default function DeviceMobileView() {
         </div>
 
         <div className="mt-12 text-center">
-          <p className="text-[10px] text-slate-600 uppercase tracking-[0.3em]">إشراف المهندس إبراهيم دخان</p>
+          <p className="text-[10px] text-slate-600 uppercase tracking-[0.3em]">إشراف المهندس إبراهيم الغويدي</p>
           <div className="h-1 w-12 bg-blue-600/30 mx-auto mt-2 rounded-full"></div>
         </div>
       </main>

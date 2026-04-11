@@ -1,4 +1,6 @@
-module.exports = {
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // هذه الدالة تقوم باصطياد أي زائر قادم من الرابط القديم وترميه للرابط الجديد مع الاحتفاظ برقم الجهاز
   async redirects() {
     return [
       {
@@ -15,3 +17,5 @@ module.exports = {
     ]
   },
 }
+
+module.exports = nextConfig

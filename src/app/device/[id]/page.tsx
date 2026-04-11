@@ -19,7 +19,6 @@ export default function DeviceMobileView() {
 
   async function fetchDeviceDetails() {
     try {
-      // جربنا الحروف الصغيرة ولم يجد، لذا سنستخدم الاسم الأصلي الذي كان يعمل
       const { data, error } = await supabase
         .from('Devices') 
         .select('*')
@@ -34,26 +33,32 @@ export default function DeviceMobileView() {
     }
   }
 
+  // --- هذا هو الجزء الوحيد الذي تم تعديله لضمان النجاح ---
   async function handleMaintenanceRequest() {
     if (!device) return;
 
-    const { error } = await supabase
-      .from('Maintenance_Requests')
-      .insert([
-        { 
-          device_id: device.id, 
-          device_name: device.name_of_device,
-          status: 'Pending'
-        }
-      ]);
+    try {
+      const { error } = await supabase
+        .from('maintenance_requests') 
+        .insert([
+          { 
+            device_id: device.id.toString(), 
+            device_name: device.name_of_device,
+            status: 'Pending'
+          }
+        ]);
 
-    if (!error) {
-      alert("تم إرسال طلب الصيانة الطارئة للمهندس إبراهيم بنجاح");
-      setRequestSent(true);
-    } else {
-      alert("حدث خطأ أثناء الإرسال، يرجى المحاولة مرة أخرى");
+      if (!error) {
+        alert("تم إرسال طلب الصيانة بنجاح للمهندس إبراهيم");
+        setRequestSent(true);
+      } else {
+        alert("خطأ من السيرفر: " + error.message);
+      }
+    } catch (err: any) {
+      alert("عذراً: " + err.message);
     }
   }
+  // -------------------------------------------------------
 
   if (loading) return (
     <div className="min-h-screen bg-[#020617] flex items-center justify-center text-blue-500 font-bold p-6 text-center" dir="rtl">

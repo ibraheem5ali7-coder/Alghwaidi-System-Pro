@@ -62,7 +62,7 @@ export default function DeviceMobileView() {
 
   if (loading) return (
     <div className="min-h-screen bg-[#020617] flex items-center justify-center text-blue-500 font-bold p-6 text-center" dir="rtl">
-       جاري استدعاء البيانات الفنية من السيرفر...
+        جاري استدعاء البيانات الفنية من السيرفر...
     </div>
   );
 
@@ -111,6 +111,21 @@ export default function DeviceMobileView() {
             </div>
             <InfoItem icon={<ClipboardList size={18}/>} label="دورية الصيانة" value={device.periodic_maintenance || 'غير محددة'} />
           </div>
+
+          {/* زر تحميل الكتالوج الفني - يظهر فقط في حال وجود رابط */}
+          {device?.catalog_url && (
+            <div className="mt-6 border-t border-slate-800 pt-6">
+              <a 
+                href={device.catalog_url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-4 rounded-2xl font-black text-lg flex items-center justify-center gap-3 transition-all shadow-lg shadow-emerald-600/20 active:scale-95"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                تحميل الكتالوج الفني (PDF)
+              </a>
+            </div>
+          )}
         </div>
 
         <div className="space-y-3">

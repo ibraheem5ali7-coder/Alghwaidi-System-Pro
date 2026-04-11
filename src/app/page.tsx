@@ -242,7 +242,7 @@ export default function MedicalDashboard() {
 
 
     const handlePrint = (device: any) => {
-        const deviceUrl = encodeURIComponent(`https://alghwaidi.vercel.app/device/${device.id}`);
+        const deviceUrl = encodeURIComponent(`https://alghwaidi-system-pro.vercel.app/device/${device.id}`);
         const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${deviceUrl}`;
         const printWindow = window.open('', '_blank');
         if (printWindow) {

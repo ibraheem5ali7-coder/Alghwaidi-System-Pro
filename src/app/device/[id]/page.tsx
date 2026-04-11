@@ -9,6 +9,7 @@ export default function DeviceMobileView() {
   const params = useParams();
   const [device, setDevice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [requestSent, setRequestSent] = useState(false); // حالة لمتابعة إرسال الطلب
 
   useEffect(() => {
     if (params.id) {
@@ -19,7 +20,7 @@ export default function DeviceMobileView() {
   async function fetchDeviceDetails() {
     try {
       const { data, error } = await supabase
-        .from('Devices')
+        .from('devices')
         .select('*')
         .eq('id', params.id)
         .single();
@@ -29,6 +30,28 @@ export default function DeviceMobileView() {
       console.error("Error fetching device details:", err);
     } finally {
       setLoading(false);
+    }
+  }
+
+  // --- الوظيفة المسؤولة عن إرسال طلب الصيانة ---
+  async function handleMaintenanceRequest() {
+    if (!device) return;
+
+    const { error } = await supabase
+      .from('Maintenance_Requests')
+      .insert([
+        { 
+          device_id: device.id, 
+          device_name: device.name_of_device,
+          status: 'Pending'
+        }
+      ]);
+
+    if (!error) {
+      alert("تم إرسال طلب الصيانة الطارئة للمهندس إبراهيم بنجاح");
+      setRequestSent(true);
+    } else {
+      alert("حدث خطأ أثناء الإرسال، يرجى المحاولة مرة أخرى");
     }
   }
 
@@ -90,9 +113,14 @@ export default function DeviceMobileView() {
 
         {/* أزرار الإجراءات السريعة */}
         <div className="space-y-3">
-          <button className="w-full bg-blue-600 hover:bg-blue-500 text-white p-5 rounded-2xl font-bold flex justify-center items-center gap-3 shadow-lg shadow-blue-600/20 transition-all active:scale-95">
+          {/* تم تفعيل الزر هنا ليعمل مع الوظيفة الجديدة */}
+          <button 
+            onClick={handleMaintenanceRequest}
+            disabled={requestSent}
+            className={`w-full ${requestSent ? 'bg-slate-700' : 'bg-blue-600 hover:bg-blue-500'} text-white p-5 rounded-2xl font-bold flex justify-center items-center gap-3 shadow-lg shadow-blue-600/20 transition-all active:scale-95`}
+          >
             <Wrench size={20} />
-            طلب صيانة طارئة
+            {requestSent ? 'تم إرسال بلاغ الصيانة' : 'طلب صيانة طارئة'}
           </button>
           
           <Link href="/" className="w-full bg-slate-800 text-slate-300 p-5 rounded-2xl font-bold flex justify-center items-center gap-3 border border-slate-700">
@@ -110,7 +138,6 @@ export default function DeviceMobileView() {
   );
 }
 
-// مكون فرعي لعرض المعلومة بشكل أنيق
 function InfoItem({ icon, label, value, isMono = false }: any) {
   return (
     <div className="flex items-center gap-4 bg-[#020617]/50 p-4 rounded-2xl border border-slate-800/50">

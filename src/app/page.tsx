@@ -6,7 +6,7 @@ import { Activity, PlusCircle, Calendar, Settings2, Trash2, MapPin, Monitor, Che
 
 export default function MedicalDashboard() {
   const [devices, setDevices] = useState<any[]>([]);
-  const [requests, setRequests] = useState<any[]>([]); // حالة بلاغات الطوارئ
+  const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -20,13 +20,13 @@ export default function MedicalDashboard() {
   const [last_maintenance, setLastMaintenance] = useState('');
   const [service_entry_date, setServiceEntry] = useState('');
   const [periodic_maintenance, setPeriodic] = useState('');
+  const [catalog_url, setCatalogUrl] = useState(''); // الحقل الجديد
   
   const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
     fetchDevices();
     fetchEmergencyRequests();
-    // تحديث تلقائي للبلاغات كل دقيقة
     const interval = setInterval(fetchEmergencyRequests, 60000);
     return () => clearInterval(interval);
   }, []);
@@ -38,7 +38,6 @@ export default function MedicalDashboard() {
     setLoading(false);
   }
 
-  // دالة جلب بلاغات الطوارئ
   async function fetchEmergencyRequests() {
     const { data } = await supabase
       .from('maintenance_requests')
@@ -49,7 +48,6 @@ export default function MedicalDashboard() {
     if (data) setRequests(data);
   }
 
-  // دالة إيقاف الجرس وإتمام الصيانة
   async function handleCompleteMaintenance(id: number) {
     const { error } = await supabase
       .from('maintenance_requests')
@@ -63,7 +61,6 @@ export default function MedicalDashboard() {
     }
   }
 
-  // --- دالة الطباعة الاحترافية المحدثة ---
   const handlePrint = (device: any) => {
     const deviceUrl = encodeURIComponent(`https://alghwaidi.vercel.app/device/${device.id}`);
     const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${deviceUrl}`;
@@ -126,7 +123,6 @@ export default function MedicalDashboard() {
     }
   };
 
-  // --- دالة الحفظ والتحديث المحدثة ---
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setProcessing(true);
@@ -139,7 +135,8 @@ export default function MedicalDashboard() {
       Status_of_Device, 
       last_maintenance: last_maintenance || null,
       service_entry_date: service_entry_date || null,
-      periodic_maintenance: periodic_maintenance || null
+      periodic_maintenance: periodic_maintenance || null,
+      catalog_url: catalog_url || null // إضافة الحقل للطلب
     };
 
     if (editingId) {
@@ -171,6 +168,7 @@ export default function MedicalDashboard() {
   const resetForm = () => {
     setName(''); setSerial(''); setModel(''); setDepartment(''); 
     setLastMaintenance(''); setStatus('نشط'); setServiceEntry(''); setPeriodic('');
+    setCatalogUrl(''); // تصفير الحقل
   };
 
   async function handleDelete(id: string) {
@@ -191,6 +189,7 @@ export default function MedicalDashboard() {
     setLastMaintenance(device.last_maintenance || '');
     setServiceEntry(device.service_entry_date || '');
     setPeriodic(device.periodic_maintenance || '');
+    setCatalogUrl(device.catalog_url || ''); // جلب الرابط للتعديل
     setIsModalOpen(true);
   };
 
@@ -208,7 +207,7 @@ export default function MedicalDashboard() {
         </button>
       </header>
 
-      {/* قسم بلاغات الطوارئ - يظهر فقط عند وجود بلاغات */}
+      {/* قسم بلاغات الطوارئ */}
       {requests.length > 0 && (
         <section className="max-w-7xl mx-auto mb-10">
           <div className="flex items-center gap-3 mb-4">
@@ -246,7 +245,7 @@ export default function MedicalDashboard() {
         </section>
       )}
 
-      {/* الجدول الأصلي كما هو */}
+      {/* الجدول */}
       <main className="max-w-7xl mx-auto overflow-hidden text-right">
         <div className="bg-[#0f172a] rounded-3xl border border-slate-800 shadow-2xl overflow-x-auto">
           <table className="w-full">
@@ -291,7 +290,7 @@ export default function MedicalDashboard() {
         </div>
       </main>
 
-      {/* Modal - الإضافة والتعديل كما هو */}
+      {/* Modal - الإضافة والتعديل */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-[100]">
           <div className="bg-[#0f172a] border border-slate-700 w-full max-w-2xl rounded-[2.5rem] p-8 shadow-2xl overflow-y-auto max-h-[90vh]">
@@ -316,6 +315,19 @@ export default function MedicalDashboard() {
                 <label className="text-xs font-bold text-slate-500 mr-2 uppercase">القسم</label>
                 <input placeholder="المكان" value={department} onChange={(e) => setDepartment(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none" />
               </div>
+              
+              {/* الحقل الجديد: رابط الكتالوج */}
+              <div className="md:col-span-2 text-right">
+                <label className="text-xs font-bold text-blue-400 mr-2 uppercase">رابط كتالوج الجهاز (PDF)</label>
+                <input 
+                  placeholder="https://example.com/manual.pdf" 
+                  value={catalog_url} 
+                  onChange={(e) => setCatalogUrl(e.target.value)} 
+                  className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none focus:border-blue-600 mt-1 text-left placeholder:text-slate-700 font-mono text-sm" 
+                  dir="ltr"
+                />
+              </div>
+
               <div className="bg-slate-900/50 p-4 rounded-2xl border border-slate-800">
                 <label className="text-xs font-bold text-blue-500 mb-2 block uppercase text-right">دخول الخدمة</label>
                 <input type="date" value={service_entry_date} onChange={(e) => setServiceEntry(e.target.value)} className="w-full bg-transparent text-white outline-none" />
@@ -326,7 +338,7 @@ export default function MedicalDashboard() {
               </div>
               <div className="md:col-span-2">
                 <label className="text-xs font-bold text-slate-500 mb-2 block uppercase text-right">حالة الجهاز</label>
-                <select value={Status_of_Device} onChange={(e) => setStatus(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none appearance-none">
+                <select value={Status_of_Device} onChange={(e) => setStatus(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none appearance-none text-right">
                   <option value="نشط">نشط</option>
                   <option value="تحت الصيانة">تحت الصيانة</option>
                   <option value="خارج الخدمة">خارج الخدمة</option>

@@ -2,10 +2,11 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { QRCodeSVG } from 'qrcode.react';
-import { Activity, PlusCircle, Calendar, Settings2, Trash2, MapPin, Monitor, CheckCircle2, X, BarChart3, Zap, ShieldAlert, Printer, Clock } from 'lucide-react';
+import { Activity, PlusCircle, Calendar, Settings2, Trash2, MapPin, Monitor, CheckCircle2, X, BarChart3, Zap, ShieldAlert, Printer, Clock, AlertTriangle, Wrench } from 'lucide-react';
 
 export default function MedicalDashboard() {
   const [devices, setDevices] = useState<any[]>([]);
+  const [requests, setRequests] = useState<any[]>([]); // حالة بلاغات الطوارئ
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -24,6 +25,10 @@ export default function MedicalDashboard() {
 
   useEffect(() => {
     fetchDevices();
+    fetchEmergencyRequests();
+    // تحديث تلقائي للبلاغات كل دقيقة
+    const interval = setInterval(fetchEmergencyRequests, 60000);
+    return () => clearInterval(interval);
   }, []);
 
   async function fetchDevices() {
@@ -31,6 +36,31 @@ export default function MedicalDashboard() {
     const { data } = await supabase.from('Devices').select('*').order('created_at', { ascending: false });
     if (data) setDevices(data);
     setLoading(false);
+  }
+
+  // دالة جلب بلاغات الطوارئ
+  async function fetchEmergencyRequests() {
+    const { data } = await supabase
+      .from('maintenance_requests')
+      .select('*')
+      .eq('status', 'Pending')
+      .order('request_date', { ascending: false });
+    
+    if (data) setRequests(data);
+  }
+
+  // دالة إيقاف الجرس وإتمام الصيانة
+  async function handleCompleteMaintenance(id: number) {
+    const { error } = await supabase
+      .from('maintenance_requests')
+      .update({ status: 'Completed' })
+      .eq('id', id);
+
+    if (!error) {
+      fetchEmergencyRequests();
+    } else {
+      alert("حدث خطأ أثناء تحديث الحالة: " + error.message);
+    }
   }
 
   // --- دالة الطباعة الاحترافية المحدثة ---
@@ -113,22 +143,20 @@ export default function MedicalDashboard() {
     };
 
     if (editingId) {
-      // عملية التحديث
       const { error } = await supabase
         .from('Devices')
         .update(payload)
         .eq('id', editingId);
 
       if (error) {
-        alert("خطأ في التحديث: " + error.message + "\nتأكد من تفعيل سياسة Update في Supabase.");
+        alert("خطأ في التحديث: " + error.message);
       } else {
         alert("تم تحديث بيانات الجهاز بنجاح ✅");
         setEditingId(null);
         setIsModalOpen(false);
-        fetchDevices(); // تحديث القائمة فوراً
+        fetchDevices();
       }
     } else {
-      // عملية الإضافة
       const { error } = await supabase.from('Devices').insert([payload]);
       if (error) {
         alert("خطأ في الإضافة: " + error.message);
@@ -137,7 +165,6 @@ export default function MedicalDashboard() {
         fetchDevices();
       }
     }
-    
     setProcessing(false);
   }
 
@@ -181,7 +208,45 @@ export default function MedicalDashboard() {
         </button>
       </header>
 
-      {/* الجدول */}
+      {/* قسم بلاغات الطوارئ - يظهر فقط عند وجود بلاغات */}
+      {requests.length > 0 && (
+        <section className="max-w-7xl mx-auto mb-10">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="relative">
+              <div className="absolute inset-0 bg-red-500 rounded-full animate-ping opacity-75"></div>
+              <AlertTriangle className="text-red-500 relative z-10" size={24} />
+            </div>
+            <h2 className="text-xl font-black text-white">بلاغات صيانة عاجلة ({requests.length})</h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {requests.map((req) => (
+              <div key={req.id} className="bg-red-500/5 border border-red-500/20 rounded-[2rem] p-5 backdrop-blur-sm shadow-xl shadow-red-500/5 flex flex-col justify-between">
+                <div>
+                  <div className="flex justify-between items-start mb-3">
+                    <span className="bg-red-500 text-white text-[10px] font-black px-3 py-1 rounded-full">حالة طارئة</span>
+                    <div className="flex items-center gap-1 text-slate-500 text-[10px]">
+                      <Clock size={12} />
+                      {new Date(req.request_date).toLocaleTimeString('ar-SA')}
+                    </div>
+                  </div>
+                  <h3 className="text-lg font-bold text-white mb-1">{req.device_name}</h3>
+                  <p className="text-slate-400 text-xs">كود الجهاز: {req.device_id}</p>
+                </div>
+                <button 
+                  onClick={() => handleCompleteMaintenance(req.id)}
+                  className="mt-5 w-full bg-red-500 hover:bg-red-600 text-white py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95"
+                >
+                  <CheckCircle2 size={16} />
+                  تم الإصلاح (إيقاف البلاغ)
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* الجدول الأصلي كما هو */}
       <main className="max-w-7xl mx-auto overflow-hidden text-right">
         <div className="bg-[#0f172a] rounded-3xl border border-slate-800 shadow-2xl overflow-x-auto">
           <table className="w-full">
@@ -226,7 +291,7 @@ export default function MedicalDashboard() {
         </div>
       </main>
 
-      {/* Modal - الإضافة والتعديل */}
+      {/* Modal - الإضافة والتعديل كما هو */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-[100]">
           <div className="bg-[#0f172a] border border-slate-700 w-full max-w-2xl rounded-[2.5rem] p-8 shadow-2xl overflow-y-auto max-h-[90vh]">

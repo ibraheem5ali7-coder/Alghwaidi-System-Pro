@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { QRCodeSVG } from 'qrcode.react';
-import { Activity, PlusCircle, Calendar, Settings2, Trash2, MapPin, Monitor, CheckCircle2, X, BarChart3, Zap, ShieldAlert, Printer, Clock, AlertTriangle, Wrench } from 'lucide-react';
+import { Activity, PlusCircle, Calendar, Settings2, Trash2, MapPin, Monitor, CheckCircle2, X, BarChart3, Zap, ShieldAlert, Printer, Clock, AlertTriangle, Wrench, UploadCloud, FileText, Loader2 } from 'lucide-react';
 
 export default function MedicalDashboard() {
   const [devices, setDevices] = useState<any[]>([]);
@@ -20,9 +20,10 @@ export default function MedicalDashboard() {
   const [last_maintenance, setLastMaintenance] = useState('');
   const [service_entry_date, setServiceEntry] = useState('');
   const [periodic_maintenance, setPeriodic] = useState('');
-  const [catalog_url, setCatalogUrl] = useState(''); // الحقل الجديد
+  const [catalog_url, setCatalogUrl] = useState('');
   
   const [processing, setProcessing] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   useEffect(() => {
     fetchDevices();
@@ -46,6 +47,35 @@ export default function MedicalDashboard() {
       .order('request_date', { ascending: false });
     
     if (data) setRequests(data);
+  }
+
+  // دالة الرفع السحابي الاحترافية
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${Math.random()}.${fileExt}`;
+    const filePath = `${fileName}`;
+
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from('device-catalogs')
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('device-catalogs')
+        .getPublicUrl(filePath);
+
+      setCatalogUrl(publicUrl);
+    } catch (error: any) {
+      alert("خطأ في الرفع: " + error.message);
+    } finally {
+      setIsUploading(false);
+    }
   }
 
   async function handleCompleteMaintenance(id: number) {
@@ -136,7 +166,7 @@ export default function MedicalDashboard() {
       last_maintenance: last_maintenance || null,
       service_entry_date: service_entry_date || null,
       periodic_maintenance: periodic_maintenance || null,
-      catalog_url: catalog_url || null // إضافة الحقل للطلب
+      catalog_url: catalog_url || null
     };
 
     if (editingId) {
@@ -168,7 +198,7 @@ export default function MedicalDashboard() {
   const resetForm = () => {
     setName(''); setSerial(''); setModel(''); setDepartment(''); 
     setLastMaintenance(''); setStatus('نشط'); setServiceEntry(''); setPeriodic('');
-    setCatalogUrl(''); // تصفير الحقل
+    setCatalogUrl('');
   };
 
   async function handleDelete(id: string) {
@@ -189,7 +219,7 @@ export default function MedicalDashboard() {
     setLastMaintenance(device.last_maintenance || '');
     setServiceEntry(device.service_entry_date || '');
     setPeriodic(device.periodic_maintenance || '');
-    setCatalogUrl(device.catalog_url || ''); // جلب الرابط للتعديل
+    setCatalogUrl(device.catalog_url || '');
     setIsModalOpen(true);
   };
 
@@ -316,16 +346,29 @@ export default function MedicalDashboard() {
                 <input placeholder="المكان" value={department} onChange={(e) => setDepartment(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none" />
               </div>
               
-              {/* الحقل الجديد: رابط الكتالوج */}
+              {/* حقل الرفع السحابي الجديد بدلاً من الحقل النصي */}
               <div className="md:col-span-2 text-right">
-                <label className="text-xs font-bold text-blue-400 mr-2 uppercase">رابط كتالوج الجهاز (PDF)</label>
-                <input 
-                  placeholder="https://example.com/manual.pdf" 
-                  value={catalog_url} 
-                  onChange={(e) => setCatalogUrl(e.target.value)} 
-                  className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none focus:border-blue-600 mt-1 text-left placeholder:text-slate-700 font-mono text-sm" 
-                  dir="ltr"
-                />
+                <label className="text-xs font-bold text-blue-400 mr-2 uppercase">الكتالوج الفني (PDF)</label>
+                <div className="mt-2 flex items-center gap-4">
+                  <label className="flex-1 cursor-pointer">
+                    <div className="bg-[#020617] border-2 border-dashed border-slate-800 hover:border-blue-600 p-6 rounded-2xl flex flex-col items-center justify-center transition-all group">
+                      {isUploading ? (
+                        <Loader2 className="animate-spin text-blue-500" size={30} />
+                      ) : catalog_url ? (
+                        <div className="flex items-center gap-2 text-emerald-400">
+                          <FileText size={24} /> <span className="text-sm font-bold">تم الرفع بنجاح ✅</span>
+                        </div>
+                      ) : (
+                        <>
+                          <UploadCloud className="text-slate-600 group-hover:text-blue-500 mb-2" size={30} />
+                          <span className="text-slate-500 text-xs font-bold uppercase">اضغط لرفع الكتالوج الفني</span>
+                        </>
+                      )}
+                    </div>
+                    <input type="file" accept=".pdf" onChange={handleFileUpload} className="hidden" disabled={isUploading} />
+                  </label>
+                  {catalog_url && <button type="button" onClick={() => setCatalogUrl('')} className="bg-red-500/10 text-red-500 p-4 rounded-2xl hover:bg-red-500 hover:text-white transition-all">حذف</button>}
+                </div>
               </div>
 
               <div className="bg-slate-900/50 p-4 rounded-2xl border border-slate-800">
@@ -344,7 +387,7 @@ export default function MedicalDashboard() {
                   <option value="خارج الخدمة">خارج الخدمة</option>
                 </select>
               </div>
-              <button type="submit" disabled={processing} className="md:col-span-2 bg-blue-600 hover:bg-blue-500 py-5 rounded-2xl font-black text-lg transition-all shadow-xl shadow-blue-600/20">
+              <button type="submit" disabled={processing || isUploading} className="md:col-span-2 bg-blue-600 hover:bg-blue-500 py-5 rounded-2xl font-black text-lg transition-all shadow-xl shadow-blue-600/20">
                 {processing ? 'جاري المعالجة...' : editingId ? 'حفظ التعديلات الحالية' : 'تأكيد وحفظ'}
               </button>
             </form>

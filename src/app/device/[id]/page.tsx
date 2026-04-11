@@ -9,7 +9,7 @@ export default function DeviceMobileView() {
   const params = useParams();
   const [device, setDevice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [requestSent, setRequestSent] = useState(false); // حالة لمتابعة إرسال الطلب
+  const [requestSent, setRequestSent] = useState(false);
 
   useEffect(() => {
     if (params.id) {
@@ -19,8 +19,9 @@ export default function DeviceMobileView() {
 
   async function fetchDeviceDetails() {
     try {
+      // جربنا الحروف الصغيرة ولم يجد، لذا سنستخدم الاسم الأصلي الذي كان يعمل
       const { data, error } = await supabase
-        .from('devices')
+        .from('Devices') 
         .select('*')
         .eq('id', params.id)
         .single();
@@ -33,7 +34,6 @@ export default function DeviceMobileView() {
     }
   }
 
-  // --- الوظيفة المسؤولة عن إرسال طلب الصيانة ---
   async function handleMaintenanceRequest() {
     if (!device) return;
 
@@ -73,7 +73,6 @@ export default function DeviceMobileView() {
 
   return (
     <div className="min-h-screen bg-[#020617] text-slate-200 font-sans pb-10" dir="rtl">
-      {/* Header للجوال */}
       <div className="bg-gradient-to-b from-blue-700 to-blue-900 p-8 rounded-b-[3rem] shadow-2xl text-center">
         <div className="bg-white/10 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 backdrop-blur-md border border-white/20">
           <Activity className="text-white" size={32} />
@@ -83,7 +82,6 @@ export default function DeviceMobileView() {
       </div>
 
       <main className="p-6 -mt-8">
-        {/* بطاقة الحالة السريعة */}
         <div className="bg-[#0f172a] rounded-[2.5rem] border border-slate-800 shadow-2xl p-6 mb-6">
           <div className="flex justify-between items-start mb-6">
             <div className="text-right">
@@ -99,7 +97,6 @@ export default function DeviceMobileView() {
             </div>
           </div>
 
-          {/* تفاصيل البيانات */}
           <div className="grid grid-cols-1 gap-4">
             <InfoItem icon={<Monitor size={18}/>} label="السيريال نمبر (S/N)" value={device.serial_number} isMono />
             <InfoItem icon={<MapPin size={18}/>} label="القسم / الموقع" value={device.department} />
@@ -111,9 +108,7 @@ export default function DeviceMobileView() {
           </div>
         </div>
 
-        {/* أزرار الإجراءات السريعة */}
         <div className="space-y-3">
-          {/* تم تفعيل الزر هنا ليعمل مع الوظيفة الجديدة */}
           <button 
             onClick={handleMaintenanceRequest}
             disabled={requestSent}

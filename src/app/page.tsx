@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useEffect,状态 } from 'react';
+import React, { useEffect, useState } from 'react'; // تصحيح الاستيراد من 状态 إلى useState
 import { supabase } from '@/lib/supabase';
 import { QRCodeSVG } from 'qrcode.react';
-import { Activity, PlusCircle, Calendar, Settings2, Trash2, MapPin, Monitor, CheckCircle2, X, BarChart3, Zap, ShieldAlert, Printer, Clock, AlertTriangle, Wrench, UploadCloud, FileText, Loader2 } from 'lucide-react';
+import { 
+    Activity, PlusCircle, Calendar, Settings2, Trash2, MapPin, Monitor, 
+    CheckCircle2, X, BarChart3, Zap, ShieldAlert, Printer, Clock, 
+    AlertTriangle, Wrench, UploadCloud, FileText, Loader2, Search, FileDown, Library 
+} from 'lucide-react';
 
 
 
@@ -14,29 +18,31 @@ export default function MedicalDashboard() {
     // -------------------------------------------------------------------------
 
 
-    // متغيرات لتخزين البيانات القادمة من قاعدة البيانات
-    const [devices, setDevices] = useState<any[]>([]); // قائمة الأجهزة
-    const [requests, setRequests] = useState<any[]>([]); // قائمة بلاغات الطوارئ
+    const [devices, setDevices] = useState<any[]>([]); 
+    const [requests, setRequests] = useState<any[]>([]); 
+
+    // إضافات جديدة للبحث
+    const [searchTerm, setSearchTerm] = useState(''); 
 
 
-    // متغيرات التحكم في واجهة المستخدم (UI Controls)
-    const [loading, setLoading] = useState(true); // حالة التحميل العامة
-    const [isModalOpen, setIsModalOpen] = useState(false); // هل نافذة الإضافة مفتوحة؟
-    const [editingId, setEditingId] = useState<string | null>(null); // معرف الجهاز الذي يتم تعديله حالياً
-    const [processing, setProcessing] = useState(false); // حالة معالجة حفظ البيانات
-    const [isUploading, setIsUploading] = useState(false); // حالة رفع ملف الـ PDF
+    const [loading, setLoading] = useState(true); 
+    const [isModalOpen, setIsModalOpen] = useState(false); 
+    const [editingId, setEditingId] = useState<string | null>(null); 
+    const [processing, setProcessing] = useState(false); 
+    const [isUploading, setIsUploading] = useState(false); 
 
 
-    // متغيرات حقول إدخال البيانات (Form Fields)
-    const [name_of_device, setName] = useState(''); // اسم الجهاز
-    const [serial_number, setSerial] = useState(''); // الرقم التسلسلي
-    const [model, setModel] = useState(''); // موديل الجهاز
-    const [department, setDepartment] = useState(''); // القسم أو المكان
-    const [Status_of_Device, setStatus] = useState('نشط'); // حالة العمل
-    const [last_maintenance, setLastMaintenance] = useState(''); // تاريخ آخر صيانة
-    const [service_entry_date, setServiceEntry] = useState(''); // تاريخ دخول الخدمة
-    const [periodic_maintenance, setPeriodic] = useState(''); // الصيانة الدورية
-    const [catalog_url, setCatalogUrl] = useState(''); // رابط ملف الكتالوج السحابي
+    const [name_of_device, setName] = useState(''); 
+    const [serial_number, setSerial] = useState(''); 
+    const [model, setModel] = useState(''); 
+    const [department, setDepartment] = useState(''); 
+    const [Status_of_Device, setStatus] = useState('نشط'); 
+    const [last_maintenance, setLastMaintenance] = useState(''); 
+    const [service_entry_date, setServiceEntry] = useState(''); 
+    const [periodic_maintenance, setPeriodic] = useState(''); 
+    
+    // تعديل: تحويل رابط الكتالوج إلى مصفوفة لدعم المكتبة المتعددة
+    const [catalog_urls, setCatalogUrls] = useState<string[]>([]); 
 
 
 
@@ -47,11 +53,8 @@ export default function MedicalDashboard() {
 
 
     useEffect(() => {
-        // تشغيل جلب البيانات فور فتح الصفحة
         fetchDevices();
         fetchEmergencyRequests();
-
-        // تحديث بلاغات الطوارئ تلقائياً كل دقيقة (60000 مللي ثانية)
         const interval = setInterval(fetchEmergencyRequests, 60000);
         return () => clearInterval(interval);
     }, []);
@@ -60,11 +63,10 @@ export default function MedicalDashboard() {
 
 
     // -------------------------------------------------------------------------
-    // 3. دوال جلب البيانات من قاعدة البيانات (Data Fetching Functions)
+    // 3. دوال جلب البيانات والبحث (Data Fetching & Search Logic)
     // -------------------------------------------------------------------------
 
 
-    // دالة لجلب قائمة جميع الأجهزة الطبية من جدول Devices
     async function fetchDevices() {
         setLoading(true);
         const { data } = await supabase.from('Devices').select('*').order('created_at', { ascending: false });
@@ -74,7 +76,6 @@ export default function MedicalDashboard() {
 
 
 
-    // دالة لجلب بلاغات الصيانة التي لم يتم إصلاحها بعد (Pending)
     async function fetchEmergencyRequests() {
         const { data } = await supabase
             .from('maintenance_requests')
@@ -86,14 +87,21 @@ export default function MedicalDashboard() {
     }
 
 
+    // منطق البحث الذكي
+    const filteredDevices = devices.filter(device => 
+        device.name_of_device?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        device.serial_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        device.model?.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+
 
 
     // -------------------------------------------------------------------------
-    // 4. دالة الرفع السحابي للملفات (Cloud Storage Functions)
+    // 4. دالة الرفع السحابي للمكتبة (Multiple Cloud Upload)
     // -------------------------------------------------------------------------
 
 
-    // هذه الدالة مسؤولة عن رفع ملفات الـ PDF إلى مخزن Supabase (Bucket)
     async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -104,19 +112,19 @@ export default function MedicalDashboard() {
         const filePath = `${fileName}`;
 
         try {
-            // تنفيذ عملية الرفع إلى الدلو المسمى device-catalogs
             const { error: uploadError } = await supabase.storage
                 .from('device-catalogs')
                 .upload(filePath, file);
 
             if (uploadError) throw uploadError;
 
-            // بعد الرفع بنجاح، نقوم بجلب الرابط العلني للملف
             const { data: { publicUrl } } = supabase.storage
                 .from('device-catalogs')
                 .getPublicUrl(filePath);
 
-            setCatalogUrl(publicUrl); // حفظ الرابط في المتغير لاستخدامه عند حفظ الجهاز
+            // إضافة الرابط للمكتبة الحالية دون مسح القديم
+            setCatalogUrls(prev => [...prev, publicUrl]);
+            alert("تم رفع الملف وإضافته للمكتبة بنجاح ✅");
         } catch (error: any) {
             alert("خطأ في الرفع: " + error.message);
         } finally {
@@ -125,46 +133,58 @@ export default function MedicalDashboard() {
     }
 
 
+    // دالة حذف ملف من القائمة المؤقتة قبل الحفظ
+    const removeFileFromList = (urlToRemove: string) => {
+        setCatalogUrls(prev => prev.filter(url => url !== urlToRemove));
+    };
+
+
 
 
     // -------------------------------------------------------------------------
-    // 5. دوال العمليات على البيانات (CRUD Operations)
+    // 5. دوال العمليات وتصدير إكسل (CRUD & Export)
     // -------------------------------------------------------------------------
 
 
-    // دالة لإنهاء بلاغ صيانة طارئ وتغيير حالته إلى "تم الإصلاح"
+    // دالة تصدير البيانات إلى ملف CSV متوافق مع Excel
+    const exportToExcel = () => {
+        const headers = ["اسم الجهاز", "السيريال", "الموديل", "القسم", "الحالة"];
+        const rows = devices.map(d => [d.name_of_device, d.serial_number, d.model, d.department, d.Status_of_Device]);
+        
+        let csvContent = "\uFEFF"; // لدعم اللغة العربية
+        csvContent += headers.join(",") + "\n";
+        rows.forEach(row => { csvContent += row.join(",") + "\n"; });
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", "تقرير_الأجهزة_الطبية.csv");
+        link.click();
+    };
+
+
+
     async function handleCompleteMaintenance(id: number) {
-        const { error } = await supabase
-            .from('maintenance_requests')
-            .update({ status: 'Completed' })
-            .eq('id', id);
-
-        if (!error) {
-            fetchEmergencyRequests(); // تحديث القائمة بعد الإصلاح
-        } else {
-            alert("حدث خطأ أثناء تحديث الحالة: " + error.message);
-        }
+        const { error } = await supabase.from('maintenance_requests').update({ status: 'Completed' }).eq('id', id);
+        if (!error) fetchEmergencyRequests();
     }
 
 
 
-    // دالة حذف جهاز بشكل نهائي من النظام
     async function handleDelete(id: string) {
-        if (confirm("⚠️ حذف نهائي للجهاز؟")) {
+        if (confirm("⚠️ حذف نهائي للجهاز ومكتبته؟")) {
             const { error } = await supabase.from('Devices').delete().eq('id', id);
             if (!error) fetchDevices();
-            else alert("خطأ في الحذف: " + error.message);
         }
     }
 
 
 
-    // دالة حفظ البيانات (إضافة جهاز جديد أو تحديث جهاز حالي)
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
         setProcessing(true);
 
-        // تجهيز البيانات لإرسالها لقاعدة البيانات
         const payload = {
             name_of_device,
             serial_number,
@@ -173,30 +193,19 @@ export default function MedicalDashboard() {
             Status_of_Device,
             last_maintenance: last_maintenance || null,
             service_entry_date: service_entry_date || null,
-            periodic_maintenance: periodic_maintenance || null,
-            catalog_url: catalog_url || null
+            catalog_url: catalog_urls // حفظ مصفوفة الروابط
         };
 
-        if (editingId) {
-            // تحديث جهاز موجود
-            const { error } = await supabase.from('Devices').update(payload).eq('id', editingId);
-            if (error) {
-                alert("خطأ في التحديث: " + error.message);
-            } else {
-                alert("تم تحديث بيانات الجهاز بنجاح ✅");
-                setEditingId(null);
-                setIsModalOpen(false);
-                fetchDevices();
-            }
+        const { error } = editingId 
+            ? await supabase.from('Devices').update(payload).eq('id', editingId)
+            : await supabase.from('Devices').insert([payload]);
+
+        if (!error) {
+            setIsModalOpen(false);
+            fetchDevices();
+            if(editingId) alert("تم تحديث البيانات والمكتبة بنجاح ✅");
         } else {
-            // إضافة جهاز جديد لأول مرة
-            const { error } = await supabase.from('Devices').insert([payload]);
-            if (error) {
-                alert("خطأ في الإضافة: " + error.message);
-            } else {
-                setIsModalOpen(false);
-                fetchDevices();
-            }
+            alert("خطأ: " + error.message);
         }
         setProcessing(false);
     }
@@ -205,11 +214,10 @@ export default function MedicalDashboard() {
 
 
     // -------------------------------------------------------------------------
-    // 6. دوال التحكم في النوافذ والطباعة (UI Helper Functions)
+    // 6. دوال التحكم في النوافذ والطباعة (UI Helpers)
     // -------------------------------------------------------------------------
 
 
-    // دالة لتجهيز نموذج الإدخال عند الرغبة في تعديل جهاز معين
     const startEdit = (device: any) => {
         setEditingId(device.id);
         setName(device.name_of_device || '');
@@ -219,27 +227,23 @@ export default function MedicalDashboard() {
         setStatus(device.Status_of_Device || 'نشط');
         setLastMaintenance(device.last_maintenance || '');
         setServiceEntry(device.service_entry_date || '');
-        setPeriodic(device.periodic_maintenance || '');
-        setCatalogUrl(device.catalog_url || '');
+        // تحويل البيانات القادمة إلى مصفوفة للتوافق مع المكتبة
+        setCatalogUrls(Array.isArray(device.catalog_url) ? device.catalog_url : device.catalog_url ? [device.catalog_url] : []);
         setIsModalOpen(true);
     };
 
 
 
-    // دالة لتفريغ جميع الحقول (Reset) عند إضافة جهاز جديد
     const resetForm = () => {
         setName(''); setSerial(''); setModel(''); setDepartment('');
-        setLastMaintenance(''); setStatus('نشط'); setServiceEntry(''); setPeriodic('');
-        setCatalogUrl('');
+        setLastMaintenance(''); setStatus('نشط'); setServiceEntry(''); setCatalogUrls([]);
     };
 
 
 
-    // دالة الطباعة وتوليد بطاقة التعريف الفنية مع كود الـ QR
     const handlePrint = (device: any) => {
         const deviceUrl = encodeURIComponent(`https://alghwaidi.vercel.app/device/${device.id}`);
         const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${deviceUrl}`;
-
         const printWindow = window.open('', '_blank');
         if (printWindow) {
             printWindow.document.write(`
@@ -268,14 +272,9 @@ export default function MedicalDashboard() {
               <div class="qr-container"> <img src="${qrImageUrl}" alt="QR Code" /> </div>
               <div class="footer"> إشراف م. إبراهيم الغويدي </div>
             </div>
-            <script>
-              window.onload = function() { 
-                setTimeout(function() { window.print(); window.close(); }, 500); 
-              };
-            </script>
+            <script> window.onload = function() { setTimeout(function() { window.print(); window.close(); }, 500); }; </script>
           </body>
-        </html>
-      `);
+        </html>`);
             printWindow.document.close();
         }
     };
@@ -284,14 +283,14 @@ export default function MedicalDashboard() {
 
 
     // -------------------------------------------------------------------------
-    // 7. واجهة المستخدم الرسومية (The Visual Layout - Return)
+    // 7. واجهة المستخدم الرسومية (The Visual Layout)
     // -------------------------------------------------------------------------
 
 
     return (
         <div className="min-h-screen bg-[#020617] text-slate-200 p-4 md:p-8 font-sans" dir="rtl">
 
-            {/* رأس الصفحة (Header) */}
+            {/* رأس الصفحة المطور مع البحث وتصدير الإكسل */}
             <header className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center mb-8 gap-4 text-right">
                 <div className="flex items-center gap-4 w-full text-right">
                     <div className="bg-blue-600 p-3 rounded-2xl shadow-lg"><Activity className="text-white" size={32} /></div>
@@ -300,14 +299,31 @@ export default function MedicalDashboard() {
                         <p className="text-slate-500 font-medium">لوحة التحكم والتحليل الفني</p>
                     </div>
                 </div>
-                <button onClick={() => { setEditingId(null); resetForm(); setIsModalOpen(true); }} className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-xl flex items-center gap-2 transition-all font-bold shadow-lg shrink-0">
-                    <PlusCircle size={20} /> إضافة جهاز جديد
-                </button>
+                
+                <div className="flex gap-2 w-full md:w-auto">
+                    <button onClick={exportToExcel} className="bg-emerald-600/10 hover:bg-emerald-600 text-emerald-500 hover:text-white p-3 rounded-xl transition-all flex items-center gap-2 font-bold border border-emerald-600/20">
+                        <FileDown size={20} /> إكسل
+                    </button>
+                    <button onClick={() => { setEditingId(null); resetForm(); setIsModalOpen(true); }} className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-xl flex items-center gap-2 transition-all font-bold shadow-lg shrink-0">
+                        <PlusCircle size={20} /> إضافة جهاز
+                    </button>
+                </div>
             </header>
 
+            {/* شريط البحث */}
+            <div className="max-w-7xl mx-auto mb-6 relative">
+                <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
+                <input 
+                    type="text" 
+                    placeholder="ابحث باسم الجهاز، الموديل، أو السيريال نمبر..." 
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full bg-[#0f172a] border border-slate-800 p-4 pr-12 rounded-2xl outline-none focus:border-blue-600 text-white placeholder:text-slate-600 transition-all"
+                />
+            </div>
 
 
-            {/* قسم بلاغات الطوارئ - يظهر فقط في حالة وجود بلاغات */}
+
             {requests.length > 0 && (
                 <section className="max-w-7xl mx-auto mb-10">
                     <div className="flex items-center gap-3 mb-4">
@@ -332,10 +348,7 @@ export default function MedicalDashboard() {
                                     <h3 className="text-lg font-bold text-white mb-1">{req.device_name}</h3>
                                     <p className="text-slate-400 text-xs">كود الجهاز: {req.device_id}</p>
                                 </div>
-                                <button
-                                    onClick={() => handleCompleteMaintenance(req.id)}
-                                    className="mt-5 w-full bg-red-500 hover:bg-red-600 text-white py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95"
-                                >
+                                <button onClick={() => handleCompleteMaintenance(req.id)} className="mt-5 w-full bg-red-500 hover:bg-red-600 text-white py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95">
                                     <CheckCircle2 size={16} /> تم الإصلاح (إيقاف البلاغ)
                                 </button>
                             </div>
@@ -346,25 +359,36 @@ export default function MedicalDashboard() {
 
 
 
-            {/* الجدول الرئيسي لعرض الأجهزة */}
             <main className="max-w-7xl mx-auto overflow-hidden text-right">
                 <div className="bg-[#0f172a] rounded-3xl border border-slate-800 shadow-2xl overflow-x-auto">
                     <table className="w-full">
                         <thead className="bg-slate-900/50 text-slate-400 border-b border-slate-800">
                             <tr>
                                 <th className="p-5 font-bold">المعلومات الفنية</th>
+                                <th className="p-5 font-bold text-center">المكتبة التقنية</th>
                                 <th className="p-5 font-bold">التواريخ</th>
                                 <th className="p-5 font-bold text-center">الحالة</th>
                                 <th className="p-5 font-bold text-center">الإجراءات</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/40">
-                            {devices.map((device) => (
+                            {filteredDevices.map((device) => (
                                 <tr key={device.id} className="hover:bg-blue-600/[0.03] transition-all group">
                                     <td className="p-5 text-right">
                                         <div className="font-bold text-white text-lg">{device.name_of_device}</div>
                                         <div className="text-[11px] text-blue-500 font-mono mt-1">S/N: {device.serial_number} | {device.model}</div>
                                         <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-end gap-1">{device.department} <MapPin size={10} /></div>
+                                    </td>
+                                    <td className="p-5 text-center">
+                                        {device.catalog_url && Array.isArray(device.catalog_url) && device.catalog_url.length > 0 ? (
+                                            <div className="flex justify-center gap-1 flex-wrap max-w-[150px] mx-auto">
+                                                {device.catalog_url.map((url: string, i: number) => (
+                                                    <a key={i} href={url} target="_blank" rel="noreferrer" className="p-2 bg-blue-600/10 text-blue-500 rounded-lg hover:bg-blue-600 hover:text-white transition-all">
+                                                        <FileText size={14} />
+                                                    </a>
+                                                ))}
+                                            </div>
+                                        ) : <span className="text-slate-700 text-[10px]">فارغ</span>}
                                     </td>
                                     <td className="p-5 text-right">
                                         <div className="text-xs space-y-1">
@@ -393,12 +417,11 @@ export default function MedicalDashboard() {
 
 
 
-            {/* نافذة الإضافة والتعديل المنبثقة (Modal) */}
             {isModalOpen && (
                 <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-[100]">
                     <div className="bg-[#0f172a] border border-slate-700 w-full max-w-2xl rounded-[2.5rem] p-8 shadow-2xl overflow-y-auto max-h-[90vh]">
                         <div className="flex justify-between items-center mb-6">
-                            <h3 className="text-2xl font-black text-white">{editingId ? 'تعديل البيانات' : 'إضافة جهاز جديد'}</h3>
+                            <h3 className="text-2xl font-black text-white">{editingId ? 'تعديل البيانات والمكتبة' : 'إضافة جهاز جديد'}</h3>
                             <button onClick={() => setIsModalOpen(false)} className="bg-slate-800 p-2 rounded-full text-slate-400 hover:text-white"><X size={20} /></button>
                         </div>
                         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5 text-right">
@@ -406,6 +429,31 @@ export default function MedicalDashboard() {
                                 <label className="text-xs font-bold text-slate-500 mr-2 uppercase">اسم الجهاز</label>
                                 <input required placeholder="مثال: ميكروسكوب جراحي" value={name_of_device} onChange={(e) => setName(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl text-white outline-none focus:border-blue-600 mt-1" />
                             </div>
+                            
+                            {/* قسم المكتبة التقنية المتعددة */}
+                            <div className="md:col-span-2 bg-[#020617] p-6 rounded-3xl border border-slate-800">
+                                <label className="text-xs font-bold text-blue-400 mb-4 block uppercase"><Library size={14} className="inline ml-1"/> مكتبة الملفات المرفوعة ({catalog_urls.length})</label>
+                                
+                                <div className="grid grid-cols-1 gap-2 mb-4">
+                                    {catalog_urls.map((url, index) => (
+                                        <div key={index} className="flex items-center justify-between bg-slate-800/30 p-3 rounded-xl border border-slate-700/50 group">
+                                            <div className="flex items-center gap-2">
+                                                <FileText size={18} className="text-blue-500" />
+                                                <span className="text-xs text-slate-300">كتالوج فني #{index + 1}</span>
+                                            </div>
+                                            <button type="button" onClick={() => removeFileFromList(url)} className="text-red-500 bg-red-500/10 p-1 rounded-md hover:bg-red-500 hover:text-white transition-all"><X size={14} /></button>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <label className="cursor-pointer group">
+                                    <div className="border-2 border-dashed border-slate-800 group-hover:border-blue-600 p-6 rounded-2xl flex flex-col items-center justify-center transition-all bg-slate-900/10">
+                                        {isUploading ? <Loader2 className="animate-spin text-blue-500" /> : <><UploadCloud className="text-slate-600 group-hover:text-blue-500 mb-2" /> <span className="text-slate-500 text-[10px] font-bold">اضغط لإضافة ملف جديد لمكتبة الجهاز</span></>}
+                                    </div>
+                                    <input type="file" accept=".pdf" onChange={handleFileUpload} className="hidden" disabled={isUploading} />
+                                </label>
+                            </div>
+
                             <div>
                                 <label className="text-xs font-bold text-slate-500 mr-2 uppercase">الموديل</label>
                                 <input placeholder="Model" value={model} onChange={(e) => setModel(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none" />
@@ -417,31 +465,6 @@ export default function MedicalDashboard() {
                             <div className="md:col-span-2 text-right">
                                 <label className="text-xs font-bold text-slate-500 mr-2 uppercase">القسم</label>
                                 <input placeholder="المكان" value={department} onChange={(e) => setDepartment(e.target.value)} className="w-full bg-[#020617] border border-slate-800 p-4 rounded-2xl outline-none" />
-                            </div>
-
-                            {/* حقل رفع الملفات السحابي */}
-                            <div className="md:col-span-2 text-right">
-                                <label className="text-xs font-bold text-blue-400 mr-2 uppercase">الكتالوج الفني (PDF)</label>
-                                <div className="mt-2 flex items-center gap-4">
-                                    <label className="flex-1 cursor-pointer">
-                                        <div className="bg-[#020617] border-2 border-dashed border-slate-800 hover:border-blue-600 p-6 rounded-2xl flex flex-col items-center justify-center transition-all group">
-                                            {isUploading ? (
-                                                <Loader2 className="animate-spin text-blue-500" size={30} />
-                                            ) : catalog_url ? (
-                                                <div className="flex items-center gap-2 text-emerald-400">
-                                                    <FileText size={24} /> <span className="text-sm font-bold">تم الرفع بنجاح ✅</span>
-                                                </div>
-                                            ) : (
-                                                <>
-                                                    <UploadCloud className="text-slate-600 group-hover:text-blue-500 mb-2" size={30} />
-                                                    <span className="text-slate-500 text-xs font-bold uppercase">اضغط لرفع الكتالوج الفني</span>
-                                                </>
-                                            )}
-                                        </div>
-                                        <input type="file" accept=".pdf" onChange={handleFileUpload} className="hidden" disabled={isUploading} />
-                                    </label>
-                                    {catalog_url && <button type="button" onClick={() => setCatalogUrl('')} className="bg-red-500/10 text-red-500 p-4 rounded-2xl hover:bg-red-500 hover:text-white transition-all">حذف</button>}
-                                </div>
                             </div>
 
                             <div className="bg-slate-900/50 p-4 rounded-2xl border border-slate-800">
@@ -461,7 +484,7 @@ export default function MedicalDashboard() {
                                 </select>
                             </div>
                             <button type="submit" disabled={processing || isUploading} className="md:col-span-2 bg-blue-600 hover:bg-blue-500 py-5 rounded-2xl font-black text-lg transition-all shadow-xl shadow-blue-600/20">
-                                {processing ? 'جاري المعالجة...' : editingId ? 'حفظ التعديلات الحالية' : 'تأكيد وحفظ'}
+                                {processing ? 'جاري الحفظ...' : editingId ? 'تحديث البيانات والمكتبة' : 'تأكيد وحفظ'}
                             </button>
                         </form>
                     </div>
